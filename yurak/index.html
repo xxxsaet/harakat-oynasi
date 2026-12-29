@@ -215,15 +215,15 @@ function start(){
 
   /* ---- the song: starts at once where the browser allows it, otherwise with the first tap ---- */
   const song=$('#qoshiq'),gate=$('#kir'),mute=$('#ovoz');let begun=new URLSearchParams(location.search).has('t'),wait=0;
-  /* Celentano's song plays in YouTube's own visible player; if that can't play, our own song takes over */
-  const VIDEO='tcu0K2mKuVQ',box2=$('#yt');let yt=null,ytOk=false,ytOn=false,turn2=0;
+  /* Best Part (Daniel Caesar, H.E.R.) plays, a little slowed, in YouTube's own visible player; if that can't play, our own song takes over */
+  const VIDEO='vBy7FaapGRo',SLOW=.9,box2=$('#yt');let yt=null,ytOk=false,ytOn=false,turn2=0;
   const useOwn=()=>{ytOn=false;box2.classList.remove('bor');document.body.classList.remove('kuy');song.currentTime=0;song.muted=mute.getAttribute('aria-pressed')==='true';return song.play()};
   const useYt=()=>{ytOn=true;song.pause();box2.classList.add('bor');document.body.classList.add('kuy')};
   if(/^https?:/.test(location.protocol)&&!begun){
     window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('ytp',{videoId:VIDEO,width:240,height:200,playerVars:{playsinline:1,rel:0},events:{
       onReady:()=>{ytOk=true},
       onError:()=>{ytOk=false;if(ytOn||turn2)useOwn().catch(()=>{});turn2=0},
-      onStateChange:e=>{if(e.data===1){turn2=0;if(begun)useYt()}else if(e.data===0&&ytOn){yt.seekTo(0);yt.playVideo()}}}})};
+      onStateChange:e=>{if(e.data===1){turn2=0;yt.setPlaybackRate(SLOW);if(begun)useYt()}else if(e.data===0&&ytOn){yt.seekTo(0);yt.playVideo()}}}})};
     const j=document.createElement('script');j.src='https://www.youtube.com/iframe_api';j.async=true;document.head.append(j)}
   const startSound=()=>{ // called inside the tap: our song starts silently, so either one may continue
     if(!ytOk){return useOwn()}
