@@ -47,6 +47,10 @@ canvas:active{cursor:grabbing}
 #ism *{opacity:0;transform:translateY(16px) scale(.94);transition:opacity .8s,transform 1.1s;max-width:100%;overflow-wrap:anywhere}
 #ism b{font-size:clamp(54px,15vmin,150px);line-height:1.1}
 #ism.bor *{opacity:1;transform:none}#ism.bor span{transition-delay:.9s}
+#yt{position:fixed;left:50%;bottom:12px;width:240px;height:200px;margin-left:-120px;border-radius:16px;overflow:hidden;background:#20000e;visibility:hidden}
+#yt.bor{visibility:visible}#yt iframe{width:100%;height:100%;border:0;display:block}
+body.kuy #izoh{bottom:222px}
+@media(min-width:900px){#yt{left:16px;margin-left:0;bottom:16px}body.kuy #izoh{bottom:max(9vh,62px)}}
 dialog{border:0;border-radius:24px;padding:26px 22px;width:min(380px,calc(100vw - 32px));box-sizing:border-box;background:#4a0022;color:#fff;font:16px/1.45 system-ui,sans-serif;box-shadow:0 20px 80px #000a}
 dialog::backdrop{background:#20000ecc}
 dialog h2{margin:0 0 16px;font:italic 600 32px/1.15 Yurak,Yozuv,serif}
@@ -75,6 +79,7 @@ dialog button[value=yoq]{flex:none;padding:0 18px;background:#7a1a40}
 <label>Ismi<input id="nom" maxlength="24" autocomplete="off" placeholder="Masalan, Madina" required></label>
 <label>Qaysi tilda<select id="til"></select></label>
 <menu><button value="yoq" formnovalidate>Yopish</button><button value="ha">Ko'rish</button></menu></form></dialog>
+<div id="yt"><div id="ytp"></div></div>
 <audio id="qoshiq" src="qoshiq.mp3" loop preload="auto"></audio>
 <p id="xato" hidden>Bu brauzer 3D grafikani ocholmadi. Sahifani yangi Chrome, Edge yoki Safari'da ochib ko'ring.</p>
 <script>
@@ -199,7 +204,7 @@ function start(){
   edit.onclick=()=>oyna.showModal();
   oyna.onclose=()=>{const v=nom.value.trim();if(oyna.returnValue!=='ha'||!v)return;
     setName(v,+til.value);T=still?T:0;wait=0;uRot=uTilt=vel=0;zoom=1;touched=-99;said=-1;izoh.style.opacity=0;ismEl.classList.remove('bor');
-    song.currentTime=0;song.play().catch(()=>{});share.hidden=false;share.textContent='Yuborish';if(begun)reveal();else begin()};
+    startSound().catch(()=>{});share.hidden=false;share.textContent='Yuborish';if(begun)reveal();else begin()};
   const copied=()=>{share.textContent='Nusxalandi';setTimeout(()=>share.textContent='Yuborish',2500)};
   share.onclick=async()=>{const url=link();
     try{if(phone&&navigator.share){await navigator.share({title:'I love you',text:`${ism}, ${SOZ[tilI][0]} ❤`,url});return}}catch(e){if(e.name==='AbortError')return}
@@ -210,14 +215,28 @@ function start(){
 
   /* ---- the song: starts at once where the browser allows it, otherwise with the first tap ---- */
   const song=$('#qoshiq'),gate=$('#kir'),mute=$('#ovoz');let begun=new URLSearchParams(location.search).has('t'),wait=0;
+  /* Celentano's song plays in YouTube's own visible player; if that can't play, our own song takes over */
+  const VIDEO='tcu0K2mKuVQ',box2=$('#yt');let yt=null,ytOk=false,ytOn=false,turn2=0;
+  const useOwn=()=>{ytOn=false;box2.classList.remove('bor');document.body.classList.remove('kuy');song.currentTime=0;song.muted=mute.getAttribute('aria-pressed')==='true';return song.play()};
+  const useYt=()=>{ytOn=true;song.pause();box2.classList.add('bor');document.body.classList.add('kuy')};
+  if(/^https?:/.test(location.protocol)&&!begun){
+    window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('ytp',{videoId:VIDEO,width:240,height:200,playerVars:{playsinline:1,rel:0},events:{
+      onReady:()=>{ytOk=true},
+      onError:()=>{ytOk=false;if(ytOn||turn2)useOwn().catch(()=>{});turn2=0},
+      onStateChange:e=>{if(e.data===1){turn2=0;if(begun)useYt()}else if(e.data===0&&ytOn){yt.seekTo(0);yt.playVideo()}}}})};
+    const j=document.createElement('script');j.src='https://www.youtube.com/iframe_api';j.async=true;document.head.append(j)}
+  const startSound=()=>{ // called inside the tap: our song starts silently, so either one may continue
+    if(!ytOk){return useOwn()}
+    box2.classList.add('bor');document.body.classList.add('kuy');
+    song.muted=true;const p=song.play();const me=turn2=Date.now();yt.seekTo(0);yt.playVideo();if(mute.getAttribute('aria-pressed')!=='true')yt.unMute();
+    setTimeout(()=>{if(turn2===me){turn2=0;yt.pauseVideo();useOwn().catch(()=>{})}},5000);return p};
   const begin=()=>{if(begun)return;begun=true;gate.classList.add('ket');setTimeout(()=>gate.hidden=true,700);mute.hidden=false;reveal()};
   if(begun)reveal();else{
-    const ask=setTimeout(()=>{gate.hidden=false},1200);
-    song.play().then(()=>{clearTimeout(ask);begin()}).catch(()=>{clearTimeout(ask);if(!begun)gate.hidden=false});
+    gate.hidden=false;
     if(named)gate.children[1].textContent=ism;
-    gate.onclick=()=>{song.play().catch(()=>{});begin()}}
-  mute.onclick=()=>{song.muted=!song.muted;mute.setAttribute('aria-pressed',song.muted);if(!song.muted)song.play().catch(()=>{})};
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)song.pause();else if(begun)song.play().catch(()=>{})});
+    gate.onclick=()=>{startSound().catch(()=>{});begin()}}
+  mute.onclick=()=>{const m=mute.getAttribute('aria-pressed')!=='true';mute.setAttribute('aria-pressed',m);if(ytOn)m?yt.mute():yt.unMute();else{song.muted=m;if(!m)song.play().catch(()=>{})}};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){song.pause();if(ytOn)yt.pauseVideo()}else if(begun)ytOn?yt.playVideo():song.play().catch(()=>{})});
   let T=still?13.8:Number(new URLSearchParams(location.search).get('t'))||0;
   const film=t=>{
     let rot,p,tour=0;
