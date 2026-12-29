@@ -80,7 +80,6 @@ dialog button[value=yoq]{flex:none;padding:0 18px;background:#7a1a40}
 <label>Qaysi tilda<select id="til"></select></label>
 <menu><button value="yoq" formnovalidate>Yopish</button><button value="ha">Ko'rish</button></menu></form></dialog>
 <div id="yt"><div id="ytp"></div></div>
-<audio id="qoshiq" src="qoshiq.mp3" loop preload="auto"></audio>
 <p id="xato" hidden>Bu brauzer 3D grafikani ocholmadi. Sahifani yangi Chrome, Edge yoki Safari'da ochib ko'ring.</p>
 <script>
 {
@@ -204,7 +203,7 @@ function start(){
   edit.onclick=()=>oyna.showModal();
   oyna.onclose=()=>{const v=nom.value.trim();if(oyna.returnValue!=='ha'||!v)return;
     setName(v,+til.value);T=still?T:0;wait=0;uRot=uTilt=vel=0;zoom=1;touched=-99;said=-1;izoh.style.opacity=0;ismEl.classList.remove('bor');
-    startSound().catch(()=>{});share.hidden=false;share.textContent='Yuborish';if(begun)reveal();else begin()};
+    play();share.hidden=false;share.textContent='Yuborish';if(begun)reveal();else begin()};
   const copied=()=>{share.textContent='Nusxalandi';setTimeout(()=>share.textContent='Yuborish',2500)};
   share.onclick=async()=>{const url=link();
     try{if(phone&&navigator.share){await navigator.share({title:'I love you',text:`${ism}, ${SOZ[tilI][0]} ❤`,url});return}}catch(e){if(e.name==='AbortError')return}
@@ -213,30 +212,26 @@ function start(){
   const named=fromLink();if(named)edit.hidden=true;
   addEventListener('hashchange',()=>location.reload());
 
-  /* ---- the song: starts at once where the browser allows it, otherwise with the first tap ---- */
-  const song=$('#qoshiq'),gate=$('#kir'),mute=$('#ovoz');let begun=new URLSearchParams(location.search).has('t'),wait=0;
-  /* Best Part (Daniel Caesar, H.E.R.) plays, a little slowed, in YouTube's own visible player; if that can't play, our own song takes over */
-  const VIDEO='vBy7FaapGRo',SLOW=.9,box2=$('#yt');let yt=null,ytOk=false,ytOn=false,turn2=0;
-  const useOwn=()=>{ytOn=false;box2.classList.remove('bor');document.body.classList.remove('kuy');song.currentTime=0;song.muted=mute.getAttribute('aria-pressed')==='true';return song.play()};
-  const useYt=()=>{ytOn=true;song.pause();box2.classList.add('bor');document.body.classList.add('kuy')};
+  /* ---- the song: starts with the first tap ---- */
+  const gate=$('#kir'),mute=$('#ovoz');let begun=new URLSearchParams(location.search).has('t'),wait=0;
+  /* "Yes, Yes, I Love You // Best Part (Slowed & Reverb)" in YouTube's own visible player: only the part from FROM to TO, where those words are sung, again and again */
+  const VIDEO='wjBGuJTU9jQ',FROM=65,TO=75.6,box2=$('#yt');let yt=null,ytOk=false,want=false;
+  const play=()=>{want=true;if(!ytOk)return;box2.classList.add('bor');document.body.classList.add('kuy');mute.hidden=false;yt.seekTo(FROM,true);yt.playVideo()};
+  const noSong=()=>{ytOk=false;box2.classList.remove('bor');document.body.classList.remove('kuy');mute.hidden=true};
   if(/^https?:/.test(location.protocol)&&!begun){
-    window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('ytp',{videoId:VIDEO,width:240,height:200,playerVars:{playsinline:1,rel:0},events:{
-      onReady:()=>{ytOk=true},
-      onError:()=>{ytOk=false;if(ytOn||turn2)useOwn().catch(()=>{});turn2=0},
-      onStateChange:e=>{if(e.data===1){turn2=0;yt.setPlaybackRate(SLOW);if(begun)useYt()}else if(e.data===0&&ytOn){yt.seekTo(0);yt.playVideo()}}}})};
+    window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('ytp',{videoId:VIDEO,width:240,height:200,playerVars:{playsinline:1,rel:0,start:FROM},events:{
+      onReady:()=>{ytOk=true;if(want)play()},
+      onError:noSong,
+      onStateChange:e=>{if(e.data===0)yt.seekTo(FROM,true)}}});
+      setInterval(()=>{if(ytOk&&want&&yt.getPlayerState()===1){const n=yt.getCurrentTime();if(n>=TO||n<FROM-2)yt.seekTo(FROM,true)}},100)};
     const j=document.createElement('script');j.src='https://www.youtube.com/iframe_api';j.async=true;document.head.append(j)}
-  const startSound=()=>{ // called inside the tap: our song starts silently, so either one may continue
-    if(!ytOk){return useOwn()}
-    box2.classList.add('bor');document.body.classList.add('kuy');
-    song.muted=true;const p=song.play();const me=turn2=Date.now();yt.seekTo(0);yt.playVideo();if(mute.getAttribute('aria-pressed')!=='true')yt.unMute();
-    setTimeout(()=>{if(turn2===me){turn2=0;yt.pauseVideo();useOwn().catch(()=>{})}},5000);return p};
-  const begin=()=>{if(begun)return;begun=true;gate.classList.add('ket');setTimeout(()=>gate.hidden=true,700);mute.hidden=false;reveal()};
+  const begin=()=>{if(begun)return;begun=true;gate.classList.add('ket');setTimeout(()=>gate.hidden=true,700);reveal()};
   if(begun)reveal();else{
     gate.hidden=false;
     if(named)gate.children[1].textContent=ism;
-    gate.onclick=()=>{startSound().catch(()=>{});begin()}}
-  mute.onclick=()=>{const m=mute.getAttribute('aria-pressed')!=='true';mute.setAttribute('aria-pressed',m);if(ytOn)m?yt.mute():yt.unMute();else{song.muted=m;if(!m)song.play().catch(()=>{})}};
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){song.pause();if(ytOn)yt.pauseVideo()}else if(begun)ytOn?yt.playVideo():song.play().catch(()=>{})});
+    gate.onclick=()=>{play();begin()}}
+  mute.onclick=()=>{const m=mute.getAttribute('aria-pressed')!=='true';mute.setAttribute('aria-pressed',m);if(ytOk)m?yt.mute():yt.unMute()};
+  document.addEventListener('visibilitychange',()=>{if(ytOk&&want)document.hidden?yt.pauseVideo():yt.playVideo()});
   let T=still?13.8:Number(new URLSearchParams(location.search).get('t'))||0;
   const film=t=>{
     let rot,p,tour=0;
