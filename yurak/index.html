@@ -33,6 +33,16 @@ canvas:active{cursor:grabbing}
 #izoh{position:fixed;inset:auto 0 max(5vh,22px);text-align:center;color:#fff;pointer-events:none;transition:opacity .35s;text-shadow:0 0 14px #ff5c93,0 0 34px #ff2d74,0 1px 3px #40001c}
 #izoh b{display:block;font:italic 600 clamp(28px,4.6vmin,46px)/1.25 Yurak,Yozuv,serif}
 #izoh span{display:block;font:500 14px/1.4 system-ui,sans-serif;opacity:.85}
+#kir{position:fixed;inset:0;width:100%;border:0;padding:0;background:none;color:#fff;cursor:pointer;display:grid;place-content:center;justify-items:center;gap:18px;font:italic 600 clamp(26px,6vmin,40px)/1.2 Yurak,Yozuv,serif;text-shadow:0 0 14px #ff5c93,0 0 34px #ff2d74;transition:opacity .6s;-webkit-tap-highlight-color:transparent}
+#kir[hidden],#ovoz[hidden]{display:none}
+#kir.ket{opacity:0;pointer-events:none}
+#kir svg{width:clamp(110px,30vmin,190px);filter:drop-shadow(0 0 26px #ff2d74);animation:ur 1.2s infinite}
+#kir small{font:500 16px/1.4 system-ui,sans-serif;opacity:.9}
+@keyframes ur{0%,45%,100%{transform:scale(1)}12%{transform:scale(1.12)}24%{transform:scale(1.02)}34%{transform:scale(1.08)}}
+#ovoz{position:fixed;top:max(12px,env(safe-area-inset-top));right:12px;width:44px;height:44px;border:0;border-radius:50%;background:#3a001999;color:#fff;cursor:pointer;display:grid;place-items:center}
+#ovoz svg{width:22px}#ovoz[aria-pressed=true] .bor,#ovoz[aria-pressed=false] .yoq{display:none}
+:focus-visible{outline:2px solid #fff}
+@media(prefers-reduced-motion:reduce){#kir svg{animation:none}}
 #xato{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#fff;font:18px/1.5 system-ui,sans-serif}
 #xato[hidden]{display:none}
 </style>
@@ -40,6 +50,9 @@ canvas:active{cursor:grabbing}
 <body>
 <canvas id="c" tabindex="0" role="img" aria-label="Turli tillardagi seni sevaman so'zlaridan yig'ilgan aylanuvchi 3D yurak"></canvas>
 <div id="izoh" style="opacity:0"><b></b><span></span></div>
+<button id="kir" hidden><svg viewBox="0 0 32 30" aria-hidden="true"><path d="M16 28C5 20 2 14.5 2 9.5A7.3 7.3 0 0 1 16 6.5 7.3 7.3 0 0 1 30 9.5C30 14.5 27 20 16 28z" fill="#ff2d62"/></svg>I love you<small>Bosing · Нажми · Tap</small></button>
+<button id="ovoz" hidden aria-pressed="false" aria-label="Ovozni o'chirish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="bor" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="yoq" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
+<audio id="qoshiq" src="qoshiq.mp3" loop preload="auto"></audio>
 <p id="xato" hidden>Bu brauzer 3D grafikani ocholmadi. Sahifani yangi Chrome, Edge yoki Safari'da ochib ko'ring.</p>
 <script>
 {
@@ -126,6 +139,15 @@ function start(){
 
   /* ---- the film: gather, turn, go inside to four phrases, come out, repeat ---- */
   const GATHER=2.2,FIRST=14.5,STEP=3.5,LOOP=24;
+  /* ---- the song: starts at once where the browser allows it, otherwise with the first tap ---- */
+  const song=$('#qoshiq'),gate=$('#kir'),mute=$('#ovoz');let begun=new URLSearchParams(location.search).has('t'),wait=0;
+  const begin=()=>{if(begun)return;begun=true;gate.classList.add('ket');setTimeout(()=>gate.hidden=true,700);mute.hidden=false};
+  if(!begun){
+    const ask=setTimeout(()=>{gate.hidden=false},1200);
+    song.play().then(()=>{clearTimeout(ask);begin()}).catch(()=>{clearTimeout(ask);if(!begun)gate.hidden=false});
+    gate.onclick=()=>{song.play().catch(()=>{});begin()}}
+  mute.onclick=()=>{song.muted=!song.muted;mute.setAttribute('aria-pressed',song.muted);if(!song.muted)song.play().catch(()=>{})};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)song.pause();else if(begun)song.play().catch(()=>{})});
   let T=still?13.8:Number(new URLSearchParams(location.search).get('t'))||0;
   const film=t=>{
     let rot,p,tour=0;
@@ -154,7 +176,7 @@ function start(){
     else if(k==='ArrowUp'||k==='ArrowDown')setZoom(zoom*(k==='ArrowUp'?.88:1.14));else if(k===' '||k==='Enter')burst=clock;else return;e.preventDefault()};
 
   let said=-1,timer;
-  const say=i=>{if(i===said)return;said=i;izoh.style.opacity=0;clearTimeout(timer);
+  const say=i=>{if(i===said||!begun)return;said=i;izoh.style.opacity=0;clearTimeout(timer);
     timer=setTimeout(()=>{izoh.firstChild.textContent=SOZ[i][0];izoh.lastChild.textContent=SOZ[i][1];izoh.style.opacity=1},300)};
 
   const at={X:0,Y:0,Z:0},cam={x:0,y:0,z:0,d:0,deep:0};let last=0,fresh=true,rot=0,tilt=0;
@@ -166,7 +188,7 @@ function start(){
       if(slow>260){slow=0;if(sharp>.62){sharp*=.8;size()}else if(keep>.55)keep-=.15}}
     shown+=(keep-shown)*Math.min(1,dt*4);
     const busy=pts.size>0&&moved>=6||clock-touched<3.5;
-    if(!still&&(!busy||T<7))T+=dt;
+    if(!still&&(!busy||T<7))T=begun?T+dt:Math.min(T+dt,1.9);if(!begun)wait+=T>=1.9?dt:0;
     if(!pts.size){uRot+=vel;vel*=Math.exp(-dt*3);if(!busy){const k=1-Math.exp(-dt*1.6);uRot+=(Math.round(uRot/TAU)*TAU-uRot)*k;uTilt-=uTilt*k;zoom+=(1-zoom)*k}}
     const f=film(T),far=Math.max(1.62/TAN,1.42/(TAN*aspect));
     const sway=still?0:Math.sin(clock*.5)*.05;
@@ -193,7 +215,7 @@ function start(){
       const e=still?1:ease((T-GATHER-w.d*1.5)/2.1);
       turn(w,w.x*beat+w.ex*bang,w.y*beat+w.ey*bang,w.z*beat+w.ez*bang);
       w.st=0;
-      if(e<1){const X=w.sx+w.v*T;w.st=.0025+.02*4*e*(1-e);w.X=mix(X,w.X,e);w.Y=mix(w.sy*tall,w.Y,e);w.Z=mix(w.sz,w.Z,e)}
+      if(e<1){const X=((w.sx+w.v*(T+wait)+5.5)%11+11)%11-5.5;w.st=.0025+.02*4*e*(1-e);w.X=mix(X,w.X,e);w.Y=mix(w.sy*tall,w.Y,e);w.Z=mix(w.sz,w.Z,e)}
       w.D=eye-w.Z;w.e=e;
       w.lit+=((w===focus?1:0)-w.lit)*(1-Math.exp(-dt*5));
     }
