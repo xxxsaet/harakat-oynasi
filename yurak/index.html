@@ -175,7 +175,23 @@ function start(){
     if(ism){box[NI]=drawName(ism);upload();big={s:Math.min(.5,1.6/(2*box[NI][4]-1))}}else big=null;
     for(const w of words){const on=ism&&w.mine;w.i=on?NI:w.i0;w.b=box[w.i];w.s=on?w.s0*1.25:w.s0;w.col=on?[1,.9,.94]:w.c0}
     stops.forEach((t,k)=>t[0]=ism?pick(NI,0):pick(TOURS[k][0],0));
-    nomEl.hidden=!ism;nomEl.textContent=ism;ismEl.children[0].textContent=ism;ismEl.children[1].textContent=SOZ[tilI][0]};
+    if(ism)letters();nomEl.hidden=!ism;nomEl.textContent=ism;ismEl.children[0].textContent=ism;ismEl.children[1].textContent=SOZ[tilI][0]};
+  /* the last scene: every word finds a place inside the letters of the name */
+  let nameW=0,under=0;
+  const letters=()=>{
+    const c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true}),F=120,font=`italic 600 ${F}px Yurak,Yozuv,serif`;
+    const rows=ism.length>8?ism.split(' '):[ism];g.font=font;
+    const w=Math.max(...rows.map(t=>g.measureText(t).width)),LW=F*.05;c.width=Math.ceil(w+F*.6);c.height=Math.ceil(rows.length*F*1.05+F*.6);
+    g.font=font;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=LW;g.fillStyle=g.strokeStyle='#fff';
+    rows.forEach((t,i)=>{const y=c.height/2+(i-(rows.length-1)/2)*F*1.05;g.fillText(t,c.width/2,y);g.strokeText(t,c.width/2,y)});
+    const W=c.width,H=c.height,d=g.getImageData(0,0,W,H).data,on=[],from=new Int16Array(W*H),to=new Int16Array(W*H);
+    for(let y=0;y<H;y++)for(let x=0,a=-1;x<=W;x++){const lit=x<W&&d[(y*W+x)*4+3]>140;
+      if(lit&&a<0)a=x;else if(!lit&&a>=0){for(let k=a;k<x;k++){from[y*W+k]=a;to[y*W+k]=x;if(x-a>4)on.push(y*W+k)}a=-1}}
+    if(!on.length)return;
+    const u=Math.min(3.3/w,1.75/(rows.length*F));nameW=w*u;under=rows.length>1?0:F*u;   // u: world units per pixel
+    for(const q of words){const i=on[rnd()*on.length|0],y=i/W|0,a=from[i],run=to[i]-a,full=(2*q.b[4]-PAD*2/FS)*q.s/u;   // the word is fitted to its stroke
+      q.ns=clamp(run*1.06/full,.2,.8);const left=Math.max(0,run-full*q.ns);
+      q.nx=(a+(run-left)/2+rnd()*left-W/2)*u;q.ny=-(y+rnd()-H/2)*u+.08;q.nz=(rnd()-.5)*.05}};
   const link=()=>HOME+'#'+encodeURIComponent(ism)+'~'+tilI;
   const fromLink=()=>{try{const[,n,l]=decodeURIComponent(location.hash.slice(1)).match(/^(.+?)(?:~(\d+))?$/)||[];if(n){setName(n,l===undefined?6:+l);return true}}catch(e){}return false};
   const reveal=()=>{if(!ism)return;hold=still?0:3.6;ismEl.classList.add('bor');setTimeout(()=>ismEl.classList.remove('bor'),4200)};
@@ -205,9 +221,10 @@ function start(){
   let T=still?13.8:Number(new URLSearchParams(location.search).get('t'))||0;
   const film=t=>{
     let rot,p,tour=0;
-    if(t<FIRST+16){rot=TAU*2*(1-(1-clamp((t-1)/11.6))**2);p=t-FIRST}
-    else{const l=t-FIRST-16,q=l%LOOP;tour=(1+(l/LOOP|0))%4;rot=TAU*ease(q/7.4);p=q-8}
-    return{rot,p,tour,inn:p>=0&&p<STEP*4}
+    const NAME=ism?11:0,A=FIRST+16+NAME,M=LOOP+NAME;
+    if(t<A){rot=TAU*2*(1-(1-clamp((t-1)/11.6))**2);p=t-FIRST}
+    else{const l=t-A,q=l%M;tour=(1+(l/M|0))%4;rot=TAU*ease(q/7.4);p=q-8}
+    return{rot,p,tour,inn:p>=0&&p<STEP*4,name:ism&&p>15?ease((p-15.2)/2.6)*(1-ease((p-24)/2.6)):0}
   };
   let aspect=1,sharp=1,keep=1,shown=1,slow=0,quick=0;const TAN=.41;
   const size=()=>{const d=Math.min(devicePixelRatio||1,phone?1.4:2)*sharp;cv.width=innerWidth*d|0;cv.height=innerHeight*d|0;aspect=cv.width/cv.height};
@@ -244,7 +261,7 @@ function start(){
     const busy=pts.size>0&&moved>=6||clock-touched<3.5;
     if(!still&&(!busy||T<7)){hold=begun?Math.max(0,hold-dt):hold;const go=begun&&!hold;if(!go&&T>=1.9)wait+=dt;T=go?T+dt:Math.max(T,Math.min(T+dt,1.9))}
     if(!pts.size){uRot+=vel;vel*=Math.exp(-dt*3);if(!busy){const k=1-Math.exp(-dt*1.6);uRot+=(Math.round(uRot/TAU)*TAU-uRot)*k;uTilt-=uTilt*k;zoom+=(1-zoom)*k}}
-    const f=film(T),far=Math.max(1.62/TAN,1.42/(TAN*aspect));
+    const f=film(T),far=mix(Math.max(1.62/TAN,1.42/(TAN*aspect)),Math.max(1.5/TAN,(nameW/2+.12)/(TAN*aspect)),f.name),nm=f.name,air=Math.sin(Math.PI*nm)*.55;
     const sway=still?0:Math.sin(clock*.5)*.05;
     rot=f.rot+uRot+sway;tilt=uTilt;
     const cr=Math.cos(rot),sr=Math.sin(rot),ct=Math.cos(tilt),st=Math.sin(tilt);
@@ -258,7 +275,7 @@ function start(){
       aim=[at.X,at.Y-.02,at.Z,Math.max(w/(TAN*aspect*(aspect<1?.6:aspect<1.3?.42:.3)),.3)*(1.08-.05*q/STEP)];deep=1;if(q<.5)focus=null}
     const k=fresh?1:1-Math.exp(-dt*(f.inn?2.6:2.2));fresh=false;
     cam.x=mix(cam.x,aim[0],k);cam.y=mix(cam.y,aim[1],k);cam.z=mix(cam.z,aim[2],k);cam.d=mix(cam.d||aim[3],aim[3],k);cam.deep=mix(cam.deep,deep,k);
-    say(f.inn&&!busy&&!still?stops[f.tour][Math.min(3,f.p/STEP|0)].i:[0,1,2,3,4,5,6][(still?clock:T)/2.45%7|0]);
+    say(nm>.3?tilI:f.inn&&!busy&&!still?stops[f.tour][Math.min(3,f.p/STEP|0)].i:[0,1,2,3,4,5,6][(still?clock:T)/2.45%7|0]);
 
     const age=clock-burst,bang=age<2.8?ease(age/.5)*(1-ease((age-.75)/2)):0;
     const beat=still?1:1+.018*Math.max(0,Math.sin(clock*4.2))**6;
@@ -267,16 +284,17 @@ function start(){
     let n=0;
     for(const w of words){
       const e=still?1:ease((T-GATHER-w.d*1.5)/2.1);
-      turn(w,w.x*beat+w.ex*bang,w.y*beat+w.ey*bang,w.z*beat+w.ez*bang);
+      if(nm>0){const o=air+bang;turn(w,mix(w.x,w.nx,nm)+w.ex*o,mix(w.y,w.ny,nm)+w.ey*o*.6,mix(w.z,w.nz,nm)+w.ez*o*.4)}
+      else turn(w,w.x*beat+w.ex*bang,w.y*beat+w.ey*bang,w.z*beat+w.ez*bang);
       w.st=0;
       if(e<1){const X=((w.sx+w.v*(T+wait)+5.5)%11+11)%11-5.5;w.st=.0025+.02*4*e*(1-e);w.X=mix(X,w.X,e);w.Y=mix(w.sy*tall,w.Y,e);w.Z=mix(w.sz,w.Z,e)}
-      w.D=eye-w.Z;w.e=e;
+      if(air>.02)w.st=Math.max(w.st,air*.012);w.D=eye-w.Z;w.e=e;
       w.lit+=((w===focus?1:0)-w.lit)*(1-Math.exp(-dt*5));
     }
     sort();
     for(let oi=0;oi<N;oi++){const w=words[order[oi]];
       if(w.D<near*.6||w.D<.05||w.rank>shown)continue;
-      const s=1/(w.D*TAN),px=(w.X-cam.x)*s/aspect,py=(w.Y-cam.y)*s,hx=w.b[4]*w.s*s/aspect,hy=w.b[5]*w.s*s;
+      const s=1/(w.D*TAN),px=(w.X-cam.x)*s/aspect,py=(w.Y-cam.y)*s,ws=nm>0?w.s*mix(1,w.ns,nm):w.s,hx=w.b[4]*ws*s/aspect,hy=w.b[5]*ws*s;
       if(px+hx<-1||px-hx>1||py+hy<-1||py-hy>1)continue;
       const dep=w.D/cam.d,L=w.lit;
       const shade=mix(mix(1,clamp(.7+w.Z*.55,.3,1.12),w.e),clamp(1.42-dep*.42,.5,1),cam.deep);
@@ -290,11 +308,13 @@ function start(){
       buf[j]=px;buf[j+1]=py;buf[j+2]=hx1;buf[j+3]=hy1;
       buf[j+4]=w.b[0]+w.b[2]*cutX/2;buf[j+5]=w.b[1]+w.b[3]*cutY/2;buf[j+6]=w.b[2]*(1-cutX);buf[j+7]=w.b[3]*(1-cutY);
       const pale=cam.deep*.28;if(L<.5&&focus&&w.D<focus.D+cam.d*.5&&Math.abs(w.Y-focus.Y)<w.s*.75+focus.s*.55&&Math.abs(w.X-focus.X)<(w.b[4]*w.s+focus.b[4]*focus.s)*.92)w.hid=Math.min(1,(w.hid||0)+dt*3);else w.hid=Math.max(0,(w.hid||0)-dt*3);al*=1-.93*w.hid*cam.deep;
-      for(let q=0;q<3;q++)buf[j+8+q]=mix(mix(mix(c[q],[1,.62,.72][q],pale)*shade,[.72,.03,.27][q],haze),1,L);
+      for(let q=0;q<3;q++)buf[j+8+q]=mix(mix(mix(c[q],[1,.62,.72][q],pale)*shade,[.72,.03,.27][q],haze),1,Math.max(L,nm*[.9,.62,.7][q]));
       buf[j+11]=mix(al,1,L);
       buf[j+12]=cam.deep*(1-L)*clamp(Math.abs(dep-1)*2.2-.5,0,2.6);buf[j+13]=w.st;buf[j+14]=L*.75;buf[j+15]=w.i===NI?1.25:0;n++
     }
-    bigA=big?formed*(1-cam.deep)*(1-bang)*(hold?0:1):0;
+    if(under&&nm>.5&&n<=N){const b=box[NI],z=1/(eye*TAN),j=n*16,o=(nm-.5)*2*(1-bang);turn(at,0,.08,0);
+      buf.set([(at.X-cam.x)*z/aspect,(at.Y-cam.y)*z,b[4]*under*z/aspect,b[5]*under*z,b[0],b[1],b[2],b[3],1,.55,.7,.3*o,.6,0,.4*o,1.25],j);n++}
+    bigA=big?formed*(1-cam.deep)*(1-bang)*(hold?0:1)*clamp(1-nm*4):0;
     if(bigA>.02&&n<=N){const b=box[NI],D=eye,z=1/(D*TAN),j=n*16,k=big.s*(1+.02*Math.sin(clock*4.2));
       buf.set([-cam.x*z/aspect,(.06-cam.y)*z,b[4]*k*z/aspect,b[5]*k*z,b[0],b[1],b[2],b[3],1,1,1,bigA,0,0,bigA*.8,1.25],j);n++}
     gl.viewport(0,0,cv.width,cv.height);
